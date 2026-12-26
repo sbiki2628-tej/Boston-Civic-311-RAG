@@ -1,0 +1,2 @@
+Tests go here, in files named `test_*.py`. See `../BUILD.md` for ideas.
+I started from an AI-generated scaffold that covered 311 ingestion, hybrid search and the citation check. I designed and wrote the REST API, the tests, and the PDF pipeline with page-level citations. I also wrote the evaluation questions and changed [what you changed and why].

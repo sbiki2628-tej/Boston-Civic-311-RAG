@@ -1,0 +1,6 @@
+[
+  {"question": "Are there potholes that need fixing?", "expect": "pothole"},
+  {"question": "Where are people seeing rats?", "expect": "rodent"},
+  {"question": "Which street lights are out?", "expect": "light"},
+  {"question": "Has anyone reported missed trash pickup?", "expect": "trash"}
+]
