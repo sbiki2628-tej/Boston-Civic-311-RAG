@@ -18,3 +18,9 @@ Conn = Annotated[Connection, Depends(get_conn)]
 @app.get("/v1/health")
 def health(conn: Conn):
     return {"status": "ok", **conn.execute("SELECT count(*) AS chunks FROM chunks").fetchone()}
+
+#Get method to return the amount of rows by neighborhood
+@app.get("/v1/health/neighborhood")
+def health_neighborhood(conn: Conn):
+    rows = conn.execute("SELECT neighborhood,count(*) AS chunks FROM chunks GROUP BY neighborhood ORDER BY chunks DESC").fetchall()
+    return {"status": "ok", "rows":rows}
