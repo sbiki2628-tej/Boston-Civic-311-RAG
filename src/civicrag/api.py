@@ -7,7 +7,9 @@ from datetime import date
 from .answer import answer
 from .db import connect
 from .config import settings
-from .retrieve import search 
+from .retrieve import search
+from .stats import get_stats
+
 app = FastAPI(title="Boston Civic RAG", version="0.1.0")
 
 def get_conn():
@@ -36,14 +38,13 @@ def health_neighborhood(conn: Conn):
 def search_records(conn: Conn, q: Annotated[str, Query(min_length=3, max_length=500)], neighborhood:str | None = None, k: Annotated[int, Query(ge=1, le=20)] = 8,):
     return {"results": search(conn, q, k, neighborhood)}
 
-#Get method to get the original data entries from service requests using specfic neighborhoods, defaults to city wide search if given none for neighborhood
+#Get method to get the count of data entries from service requests using specfic neighborhoods, defaults to city wide search if given none for neighborhood
 @app.get("/v1/stats")
 def stats(conn: Conn, since: Annotated[date, Query(description="ISO date format, YYYY-MM-DD")], neighborhood: str | None = None):
     neighborhood_lower = None
     if neighborhood:
         neighborhood_lower = " ".join(neighborhood.split()).lower() or None
-    rows = conn.execute("SELECT request_type,count(*) AS requests, count(*) FILTER (WHERE closed_at IS NULL) AS still_open FROM service_requests WHERE opened_at >= %(since)s AND (LOWER(neighborhood) = %(hood)s OR %(hood)s::text IS NULL) GROUP by request_type ORDER BY requests DESC, request_type LIMIT 30",{"since": since,"hood": neighborhood_lower}).fetchall()
-    return{"since":since, "neighborhood": neighborhood, "by_type":rows}
+    return{"since":since, "neighborhood": neighborhood, "by_type":get_stats(conn,since,neighborhood_lower)}
 
 #TODO:remove method after testing is done to ensure that chunks and service request entries total to the same count
 @app.get("/v1/stats/health")

@@ -1,7 +1,9 @@
 """Turn retrieved records into an answer that cites them."""
-import re
-
+import re, json
 from .config import settings
+from .stats import get_stats
+from datetime import date
+
 #LLM Prompt used as part of our prompt engineering, include descriptions for methods that claude can call if additional information is needed
 SYSTEM = """You answer questions about Boston service requests using only tool results.
 - For counts, totals or most common types, use get_stats. Never count records yourself.
@@ -38,6 +40,12 @@ TOOLS = [
         },
     },
 ]
+
+def run_tool(conn, name: str, args:dict, records:list, stats:list) ->str:
+    if name == "get_stats":
+        rows = get_stats(conn, date.fromisoformat(args["since"]), args.get("neighorhood"))
+        stats.append({"params": args, "rows": rows})
+        return json.dumps(rows, default=str)
 
 def build_prompt(question: str, records: list[dict]) -> str:
     body = "\n".join(f"[{i}] {r['content']}" for i, r in enumerate(records, 1))
