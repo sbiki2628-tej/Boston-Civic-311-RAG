@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS service_requests (
     resource_id   text NOT NULL,              -- provenance: which city file it came from
     ingested_at   timestamptz NOT NULL DEFAULT now()
 );
-CREATE INDEX IF NOT EXISTS sr_hood_opened ON service_requests (neighborhood, opened_at);
+CREATE INDEX IF NOT EXISTS sr_hood_opened_lower ON service_requests (LOWER(neighborhood), opened_at);
 
 -- Searchable text from any source (311 today; meeting minutes and PDFs later).
 CREATE TABLE IF NOT EXISTS chunks (

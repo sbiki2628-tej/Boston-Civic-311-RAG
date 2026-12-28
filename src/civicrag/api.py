@@ -38,13 +38,16 @@ def search_records(conn: Conn, q: Annotated[str, Query(min_length=3, max_length=
 
 #Get method to get the original data entries from service requests using specfic neighborhoods, defaults to city wide search if given none for neighborhood
 @app.get("/v1/stats")
-def stats(conn: Conn, since:date, neighborhood: str | None = None):
-    rows = conn.execute("SELECT request_type,count(*) AS requests, count(*) FILTER (WHERE closed_at IS NULL) AS still_open FROM service_requests WHERE opened_at >= %(since)s AND (neighborhood = %(hood)s OR %(hood)s::text IS NULL) GROUP by request_type ORDER BY requests DESC, request_type LIMIT 30",{"since": since,"hood": neighborhood}).fetchall()
+def stats(conn: Conn, since: Annotated[date, Query(description="ISO date format, YYYY-MM-DD")], neighborhood: str | None = None):
+    neighborhood_lower = None
+    if neighborhood:
+        neighborhood_lower = " ".join(neighborhood.split()).lower() or None
+    rows = conn.execute("SELECT request_type,count(*) AS requests, count(*) FILTER (WHERE closed_at IS NULL) AS still_open FROM service_requests WHERE opened_at >= %(since)s AND (LOWER(neighborhood) = %(hood)s OR %(hood)s::text IS NULL) GROUP by request_type ORDER BY requests DESC, request_type LIMIT 30",{"since": since,"hood": neighborhood_lower}).fetchall()
     return{"since":since, "neighborhood": neighborhood, "by_type":rows}
 
 #TODO:remove method after testing is done to ensure that chunks and service request entries total to the same count
 @app.get("/v1/stats/health")
-def health(conn: Conn):
+def health_service_requests(conn: Conn):
     return {"status": "ok", **conn.execute("SELECT count(*) AS requets FROM service_requests").fetchone()}
 
 #Wrapper method for running our LLM analysis post vector search, and returning it to the User
