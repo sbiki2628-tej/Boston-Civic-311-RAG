@@ -51,7 +51,7 @@ def health_service_requests(conn: Conn):
     return {"status": "ok", **conn.execute("SELECT count(*) AS requets FROM service_requests").fetchone()}
 
 #Wrapper method for running our LLM analysis post vector search, and returning it to the User
-@app.get("/v1/ask")
+@app.post("/v1/ask")
 def ask(body: Ask, conn: Conn):
     if not settings.anthropic_api_key:
         raise HTTPException(503, "Set ANTHROPIC_API_KEY to use /v1/ask. /v1/search works without it")
