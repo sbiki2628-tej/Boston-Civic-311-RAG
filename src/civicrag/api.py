@@ -56,4 +56,4 @@ def health_service_requests(conn: Conn):
 def ask(body: Ask, conn: Conn):
     if not settings.anthropic_api_key:
         raise HTTPException(503, "Set ANTHROPIC_API_KEY to use /v1/ask. /v1/search works without it")
-    return answer(body.question, search(conn, body.question, 8, body.neighborhood))
+    return answer(conn, body.question, body.neighborhood)

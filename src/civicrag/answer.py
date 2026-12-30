@@ -1,9 +1,13 @@
 """Turn retrieved records into an answer that cites them."""
 import re, json
 from .config import settings
-from .stats import get_stats
+from .stats import get_stats,get_coverage
 from .retrieve import search
 from datetime import date
+
+from anthropic import Anthropic
+
+client = Anthropic(api_key=settings.anthropic_api_key)
 
 #LLM Prompt used as part of our prompt engineering, include descriptions for methods that claude can call if additional information is needed
 SYSTEM = """You answer questions about Boston service requests using only tool results.
@@ -44,9 +48,14 @@ TOOLS = [
 
 def run_tool(conn, name: str, args:dict, records:list, stats:list) ->str:
     if name == "get_stats":
-        rows = get_stats(conn, date.fromisoformat(args["since"]), args.get("neighorhood"))
-        stats.append({"params": args, "rows": rows})
-        return json.dumps(rows, default=str)
+        rows = get_stats(conn, date.fromisoformat(args["since"]), args.get("neighborhood"))
+        result = {
+            "total": sum(r["requests"] for r in rows),
+            "by_type": rows,
+            "data_available": get_coverage(conn),
+        }
+        stats.append({"params": args, **result})
+        return json.dumps(result, default=str)
     if name == "search_records":
         rows = search(conn,args["query"],8,args.get("neighborhood"))
         start = len(records) + 1  # keep numbering going across searches
@@ -77,14 +86,43 @@ def call_llm(prompt: str) -> str:
     return "".join(b.text for b in msg.content if b.type == "text")
 
 
-def answer(question: str, records: list[dict]) -> dict:
-    if not records:
-        return {"answer": "I have no records that match.", "sources": [], "grounded": False}
-    text = call_llm(build_prompt(question, records))
+#requires Key, make sure you have access to anthropic key in your settings and you specify the right model.
+def answer(conn, question: str, neighborhood: str | None = None) -> dict:
+    records, stats = [], []
+    prompt = f"Today is {date.today()}.\nQuestion: {question}"
+    if neighborhood:
+        prompt += f"\nNeighborhood: {neighborhood}"
+    messages = [{"role": "user", "content": prompt}]
+
+    for _ in range(5):
+        msg = client.messages.create(
+            model=settings.llm_model, max_tokens=2000,
+            system=SYSTEM, tools=TOOLS, messages=messages,
+        )
+        if msg.stop_reason != "tool_use":
+            break
+        messages.append({"role": "assistant", "content": msg.content})
+        results = []
+        for block in msg.content:
+            if block.type != "tool_use":
+                continue
+            try:
+                output, failed = run_tool(conn, block.name, block.input, records, stats), False
+            except (ValueError, KeyError) as e:
+                output, failed = f"Error: {e}", True
+            results.append({"type": "tool_result", "tool_use_id": block.id,
+                            "content": output, "is_error": failed})
+        messages.append({"role": "user", "content": results})
+    else:  # only runs if the loop never hit break
+        return {"answer": "I couldn't answer that within the tool limit.",
+                "sources": [], "stats": stats, "grounded": False}
+
+    text = "".join(b.text for b in msg.content if b.type == "text")
     valid, invalid = check_citations(text, len(records))
     return {
         "answer": text,
         "sources": [{"n": n, **records[n - 1]} for n in valid],
-        # Only means every citation points to a real record, not that the claim is right.
-        "grounded": bool(valid) and not invalid,
+        "stats": stats,
+        # Means a tool backed the answer and no citation is fake, not that the claim is right.
+        "grounded": bool(valid or stats) and not invalid,
     }

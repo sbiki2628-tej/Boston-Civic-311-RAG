@@ -6,7 +6,7 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql://civic:civic@localhost:5433/civicrag"
     embedder: str = "fastembed"  # "hash" is for tests only
-    anthropic_api_key: str = ""
+    anthropic_api_key: str | None = None  
     llm_model: str = "claude-haiku-5-5"
 
 
