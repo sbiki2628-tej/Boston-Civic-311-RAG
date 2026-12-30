@@ -63,28 +63,11 @@ def run_tool(conn, name: str, args:dict, records:list, stats:list) ->str:
         return "\n".join(f"[{i}] {r['content']}" for i, r in enumerate(rows, start)) or "No matches."
     raise ValueError(f"Unknown tool: {name}")        
 
-def build_prompt(question: str, records: list[dict]) -> str:
-    body = "\n".join(f"[{i}] {r['content']}" for i, r in enumerate(records, 1))
-    return f"<records>\n{body}\n</records>\n\nQuestion: {question}"
-
-
 def check_citations(text: str, n: int) -> tuple[list[int], list[int]]:
     """Return (valid, invalid) record numbers cited in the answer."""
     cited = {int(x) for group in re.findall(r"\[([\d,\s]+)\]", text)
              for x in re.findall(r"\d+", group)}
     return sorted(c for c in cited if 1 <= c <= n), sorted(c for c in cited if not 1 <= c <= n)
-
-
-def call_llm(prompt: str) -> str:
-    import anthropic
-
-    client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
-    msg = client.messages.create(
-        model=settings.llm_model, max_tokens=2000, system=SYSTEM,
-        messages=[{"role": "user", "content": prompt}],
-    )
-    return "".join(b.text for b in msg.content if b.type == "text")
-
 
 #requires Key, make sure you have access to anthropic key in your settings and you specify the right model.
 def answer(conn, question: str, neighborhood: str | None = None) -> dict:
