@@ -2,6 +2,7 @@
 import re, json
 from .config import settings
 from .stats import get_stats
+from .retrieve import search
 from datetime import date
 
 #LLM Prompt used as part of our prompt engineering, include descriptions for methods that claude can call if additional information is needed
@@ -46,6 +47,12 @@ def run_tool(conn, name: str, args:dict, records:list, stats:list) ->str:
         rows = get_stats(conn, date.fromisoformat(args["since"]), args.get("neighorhood"))
         stats.append({"params": args, "rows": rows})
         return json.dumps(rows, default=str)
+    if name == "search_records":
+        rows = search(conn,args["query"],8,args.get("neighborhood"))
+        start = len(records) + 1  # keep numbering going across searches
+        records.extend(rows)
+        return "\n".join(f"[{i}] {r['content']}" for i, r in enumerate(rows, start)) or "No matches."
+    raise ValueError(f"Unknown tool: {name}")        
 
 def build_prompt(question: str, records: list[dict]) -> str:
     body = "\n".join(f"[{i}] {r['content']}" for i, r in enumerate(records, 1))
